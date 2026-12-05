@@ -1,0 +1,40 @@
+name: vtl-search
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'rand | local'
+        default: 'rand'
+      n:
+        description: 'candidates'
+        default: '2000'
+      seed:
+        description: 'seed / base json path for local mode'
+        default: '1'
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build VTL backend
+        run: |
+          sudo apt-get update -qq
+          git clone --depth 1 https://github.com/TUD-STKS/VocalTractLabBackend-dev /tmp/vtlbe
+          cd /tmp/vtlbe
+          g++ -O2 -std=c++17 -fPIC -shared -D_USE_MATH_DEFINES \
+            -I include -I include/VocalTractLabApi \
+            src/VocalTractLabBackend/*.cpp src/VocalTractLabApi/VocalTractLabApi.cpp \
+            -o $GITHUB_WORKSPACE/libVTL24.so
+      - name: Install python deps
+        run: pip install numpy parselmouth
+      - name: Smoke test
+        run: python3 evalcand.py "$(cat a_tract.txt)"
+      - name: Search
+        run: |
+          mkdir -p out
+          python3 search_f1f2.py "${{ inputs.mode }}" "${{ inputs.n }}" "${{ inputs.seed }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: out/*.json
