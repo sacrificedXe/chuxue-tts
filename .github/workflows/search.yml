@@ -15,6 +15,9 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: vtl_search
     steps:
       - uses: actions/checkout@v4
       - name: Build VTL backend
@@ -25,7 +28,7 @@ jobs:
           g++ -O2 -std=c++17 -fPIC -shared -D_USE_MATH_DEFINES \
             -I include -I include/VocalTractLabApi \
             src/VocalTractLabBackend/*.cpp src/VocalTractLabApi/VocalTractLabApi.cpp \
-            -o $GITHUB_WORKSPACE/libVTL24.so
+            -o $GITHUB_WORKSPACE/vtl_search/libVTL24.so
       - name: Install python deps
         run: pip install numpy parselmouth
       - name: Smoke test
