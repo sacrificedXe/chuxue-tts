@@ -30,7 +30,7 @@ jobs:
             src/VocalTractLabBackend/*.cpp src/VocalTractLabApi/VocalTractLabApi.cpp \
             -o $GITHUB_WORKSPACE/vtl_search/libVTL24.so
       - name: Install python deps
-        run: pip install numpy parselmouth
+        run: pip install numpy praat-parselmouth
       - name: Smoke test
         run: python3 evalcand.py "$(cat a_tract.txt)"
       - name: Search
