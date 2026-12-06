@@ -100,7 +100,8 @@ def gen_range(seed, n):
         params[ok, :19] = tr; params[ok, 19] = F0[i]; mels[ok] = f; ok += 1
     return params[:ok], mels[:ok]
 
-rng = np.random.RandomState(2026)
+SEED = 2026 + (int(os.environ.get('SHARD_INDEX', '0'))*7919)
+rng = np.random.RandomState(SEED)
 P = rng.rand(N, 19)*(HI-LO)+LO
 F0 = rng.uniform(240, 310, N)
 
