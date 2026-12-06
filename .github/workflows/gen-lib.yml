@@ -1,0 +1,55 @@
+name: gen-lib
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: '样本数'
+        default: '1000'
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build VTL backend
+        run: |
+          sudo apt-get update -qq
+          git clone --depth 1 https://github.com/TUD-STKS/VocalTractLabBackend-dev /tmp/vtlbe
+          cd /tmp/vtlbe
+          g++ -O2 -std=c++17 -fPIC -shared -D_USE_MATH_DEFINES \
+            -I include -I include/VocalTractLabApi \
+            src/VocalTractLabBackend/*.cpp src/VocalTractLabApi/VocalTractLabApi.cpp \
+            -o $GITHUB_WORKSPACE/vtl_search/libVTL24.so
+
+      - name: Install deps
+        run: pip install numpy
+
+      - name: Find a speaker
+        working-directory: vtl_search
+        run: |
+          for s in /tmp/vtlbe/resources/*.speaker; do echo "candidate: $s"; done
+          cp /tmp/vtlbe/resources/W02.speaker . 2>/dev/null || cp /tmp/vtlbe/resources/JD2.speaker .
+          ls -la *.speaker
+
+      - name: Gen 50 (throughput probe)
+        working-directory: vtl_search
+        run: |
+          SPK=$(ls *.speaker | head -1)
+          echo "using $SPK"
+          VTL_SPEAKER=$SPK python3 gen_lib.py 50 /tmp/probe $SPK || true
+          cat /tmp/probe/meta.json 2>/dev/null || true
+
+      - name: Gen main
+        working-directory: vtl_search
+        run: |
+          SPK=$(ls *.speaker | head -1)
+          VTL_SPEAKER=$SPK python3 gen_lib.py ${{ inputs.n }} out $SPK
+          cat out/meta.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lib
+          path: |
+            vtl_search/out/*.npy
+            vtl_search/out/meta.json
