@@ -47,7 +47,7 @@ jobs:
         run: |
           if [ -f /tmp/probe/meta.json ] && grep -q W02 /tmp/probe/meta.json; then SPK=W02.speaker; else SPK=JD3_v24.speaker; fi
           echo "main with $SPK"
-          VTL_SPEAKER=$SPK python3 gen_lib.py ${{ inputs.n }} out $SPK
+          VTL_SPEAKER=$SPK FEM=1 WORKERS=4 python3 gen_lib.py ${{ inputs.n }} out $SPK
           cat out/meta.json
 
       - uses: actions/upload-artifact@v4

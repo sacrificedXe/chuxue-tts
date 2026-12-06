@@ -1,0 +1,14 @@
+{
+ "n_requested": 200,
+ "n_ok": 167,
+ "seconds": 123.6,
+ "sec_per_sample": 0.618,
+ "per_sec": 1.62,
+ "speaker": "JD3_v24.speaker",
+ "sr": 44100,
+ "f0_range": [
+  240,
+  310
+ ],
+ "max_rms": 0.0591
+}

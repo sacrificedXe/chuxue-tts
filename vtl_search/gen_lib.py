@@ -33,6 +33,16 @@ print('[init]', SPK, rc, flush=True)
 if rc != 0:
     raise SystemExit('speaker load failed: ' + SPK)
 
+if os.environ.get('FEM') == '1':
+    try:
+        lib.vtlGetTractParams.argtypes = [ctypes.c_char_p, FD]
+        _t = np.zeros(19); lib.vtlGetTractParams(b'a', _t)      # 先读，避免改解剖后被重置
+        lib.vtlSetAnatomyFromAge.argtypes = [ctypes.c_int, ctypes.c_bool]
+        r = lib.vtlSetAnatomyFromAge(300, False)
+        print('[anat] female calcFromAge(300) rc', r, flush=True)
+    except Exception as e:
+        print('[anat] skipped:', e, flush=True)
+
 SR, SP, NT, NG = 44100, 110, 19, 11
 GL = np.array([260.0, 8000.0, 0.0102, 0.0204, 0.05, 1.222, 1.0, 0.05, 0.0, 25.0, -10.0])[:NG]
 
@@ -68,15 +78,49 @@ def features(y):
     m = np.log10(FB @ S + 1e-12)*10
     return m
 
+WORKERS = int(os.environ.get('WORKERS', '1'))
+
+def gen_range(seed, n):
+    rng = np.random.RandomState(seed)
+    P = rng.rand(n, 19)*(HI-LO)+LO
+    F0 = rng.uniform(240, 310, n)
+    params = np.zeros((n, 20)); mels = np.zeros((n, 40))
+    ok = 0; buf = np.zeros(4096)
+    for i in range(n):
+        tr = P[i].copy(); g = GL.copy(); g[0] = F0[i]
+        reset(); out = []
+        for k in range(int(0.36*SR/SP)):
+            buf[:] = 0
+            lib.vtlSynthesisAddTract(SP, buf, tr, g)
+            out.append(buf[:SP].copy())
+        y = np.concatenate(out)
+        if float(np.sqrt((y**2).mean())) < 0.01: continue
+        f = features(y)
+        if f is None: continue
+        params[ok, :19] = tr; params[ok, 19] = F0[i]; mels[ok] = f; ok += 1
+    return params[:ok], mels[:ok]
+
 rng = np.random.RandomState(2026)
 P = rng.rand(N, 19)*(HI-LO)+LO
 F0 = rng.uniform(240, 310, N)
 
-params = np.zeros((N, 20)); mels = np.zeros((N, 40))
-ok = 0; t0 = time.time(); peak_rms = 0.0
-buf = np.zeros(4096)
-
-for i in range(N):
+t0 = time.time()
+if WORKERS > 1:
+    from multiprocessing import Pool
+    per = [N//WORKERS + (1 if i < N % WORKERS else 0) for i in range(WORKERS)]
+    with Pool(WORKERS) as pool:
+        res = pool.starmap(gen_range, [(2026+i, per[i]) for i in range(WORKERS)])
+    params = np.concatenate([r[0] for r in res]); mels = np.concatenate([r[1] for r in res])
+    ok = len(params)
+    print('[par] workers', WORKERS, 'ok', ok, 'sec/sample %.3f'%((time.time()-t0)/N), flush=True)
+    peak_rms = 0.0
+    buf = np.zeros(4096)
+    i = N - 1
+else:
+  params = np.zeros((N, 20)); mels = np.zeros((N, 40))
+  ok = 0; t0 = time.time(); peak_rms = 0.0
+  buf = np.zeros(4096)
+  for i in range(N):
     tr = P[i].copy()
     g = GL.copy(); g[0] = F0[i]
     reset()
