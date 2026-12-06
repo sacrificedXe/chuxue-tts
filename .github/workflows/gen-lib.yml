@@ -28,22 +28,25 @@ jobs:
       - name: Find a speaker
         working-directory: vtl_search
         run: |
-          for s in /tmp/vtlbe/resources/*.speaker; do echo "candidate: $s"; done
-          cp /tmp/vtlbe/resources/W02.speaker . 2>/dev/null || cp /tmp/vtlbe/resources/JD2.speaker .
           ls -la *.speaker
+          ls /tmp/vtlbe/resources/
 
       - name: Gen 50 (throughput probe)
         working-directory: vtl_search
         run: |
-          SPK=$(ls *.speaker | head -1)
-          echo "using $SPK"
-          VTL_SPEAKER=$SPK python3 gen_lib.py 50 /tmp/probe $SPK || true
-          cat /tmp/probe/meta.json 2>/dev/null || true
+          echo "--- try W02"
+          VTL_SPEAKER=W02.speaker python3 gen_lib.py 20 /tmp/probe W02.speaker && echo "W02 OK" || echo "W02 FAILED"
+          if [ ! -f /tmp/probe/meta.json ]; then
+            echo "--- fallback JD3_v24"
+            VTL_SPEAKER=JD3_v24.speaker python3 gen_lib.py 20 /tmp/probe JD3_v24.speaker
+          fi
+          cat /tmp/probe/meta.json
 
       - name: Gen main
         working-directory: vtl_search
         run: |
-          SPK=$(ls *.speaker | head -1)
+          if [ -f /tmp/probe/meta.json ] && grep -q W02 /tmp/probe/meta.json; then SPK=W02.speaker; else SPK=JD3_v24.speaker; fi
+          echo "main with $SPK"
           VTL_SPEAKER=$SPK python3 gen_lib.py ${{ inputs.n }} out $SPK
           cat out/meta.json
 
