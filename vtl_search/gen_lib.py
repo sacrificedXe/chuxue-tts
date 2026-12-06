@@ -19,8 +19,14 @@ lib = ctypes.CDLL(os.environ.get('VTL_LIB', './libVTL24.so'))
 lib.vtlInitialize.argtypes = [ctypes.c_char_p]
 lib.vtlInitialize.restype = ctypes.c_int
 lib.vtlGetTractParams.argtypes = [ctypes.c_char_p, FD]
-lib.vtlResetTractSynthesis.argtypes = []
 lib.vtlSynthesisAddTract.argtypes = [ctypes.c_int, FD, FD, FD]
+if hasattr(lib, 'vtlResetTractSynthesis'):
+    reset = lib.vtlResetTractSynthesis
+elif hasattr(lib, 'vtlSynthesisReset'):
+    reset = lib.vtlSynthesisReset
+else:
+    raise SystemExit('no reset symbol')
+reset.argtypes = []
 
 rc = lib.vtlInitialize(SPK.encode())
 print('[init]', SPK, rc, flush=True)
@@ -73,7 +79,7 @@ buf = np.zeros(4096)
 for i in range(N):
     tr = P[i].copy()
     g = GL.copy(); g[0] = F0[i]
-    lib.vtlResetTractSynthesis()
+    reset()
     out = []
     for k in range(int(0.36*SR/SP)):
         buf[:] = 0
