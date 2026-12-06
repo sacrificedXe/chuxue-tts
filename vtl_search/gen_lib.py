@@ -105,46 +105,32 @@ P = rng.rand(N, 19)*(HI-LO)+LO
 F0 = rng.uniform(240, 310, N)
 
 t0 = time.time()
-if WORKERS > 1:
-    from multiprocessing import Pool
-    per = [N//WORKERS + (1 if i < N % WORKERS else 0) for i in range(WORKERS)]
-    with Pool(WORKERS) as pool:
-        res = pool.starmap(gen_range, [(2026+i, per[i]) for i in range(WORKERS)])
-    params = np.concatenate([r[0] for r in res]); mels = np.concatenate([r[1] for r in res])
-    ok = len(params)
-    print('[par] workers', WORKERS, 'ok', ok, 'sec/sample %.3f'%((time.time()-t0)/N), flush=True)
-    peak_rms = 0.0
-    buf = np.zeros(4096)
-    i = N - 1
-else:
-  params = np.zeros((N, 20)); mels = np.zeros((N, 40))
-  ok = 0; t0 = time.time(); peak_rms = 0.0
-  buf = np.zeros(4096)
-  for i in range(N):
-    tr = P[i].copy()
-    g = GL.copy(); g[0] = F0[i]
-    reset()
-    out = []
+params = np.zeros((N, 20)); mels = np.zeros((N, 40))
+ok = 0; peak_rms = 0.0
+buf = np.zeros(4096)
+for i in range(N):
+    tr = P[i].copy(); g = GL.copy(); g[0] = F0[i]
+    reset(); out = []
     for k in range(int(0.36*SR/SP)):
         buf[:] = 0
         lib.vtlSynthesisAddTract(SP, buf, tr, g)
         out.append(buf[:SP].copy())
     y = np.concatenate(out)
-    rms = float(np.sqrt((y**2).mean()))
-    if rms < 0.01:
-        continue
+    if float(np.sqrt((y**2).mean())) < 0.01: continue
     f = features(y)
-    if f is None:
-        continue
-    params[ok, :19] = tr; params[ok, 19] = F0[i]
-    mels[ok] = f
-    ok += 1
-    peak_rms = max(peak_rms, rms)
+    if f is None: continue
+    params[ok, :19] = tr; params[ok, 19] = F0[i]; mels[ok] = f; ok += 1
+    peak_rms = max(peak_rms, float(np.sqrt((y**2).mean())))
     if (i+1) % 100 == 0:
-        el = time.time()-t0
-        print('[%d/%d] ok=%d  %.2f s/条  %.2f 条/s' % (i+1, N, ok, el/(i+1), (i+1)/el), flush=True)
+        print('[%d/%d] ok=%d %.3f s/条' % (i+1, N, ok, (time.time()-t0)/(i+1)), flush=True)
+
+SHARD = os.environ.get('SHARD_INDEX')
 
 el = time.time()-t0
+if SHARD is not None:
+    np.savez(os.path.join(OUT, 'shard_%s.npz' % SHARD), params=params[:ok], mels=mels[:ok])
+    print('shard', SHARD, 'ok', ok, flush=True)
+    raise SystemExit(0)
 np.save(os.path.join(OUT, 'params.npy'), params[:ok])
 np.save(os.path.join(OUT, 'mels.npy'), mels[:ok])
 json.dump({'n_requested': N, 'n_ok': ok, 'seconds': round(el, 1),
