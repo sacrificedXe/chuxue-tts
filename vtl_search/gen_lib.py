@@ -52,7 +52,7 @@ NFFT = 2048
 FR = np.fft.rfftfreq(NFFT, 1/SR)
 def hz2mel(f): return 2595*np.log10(1+f/700)
 def mel2hz(m): return 700*(10**(m/2595)-1)
-EDGES = mel2hz(np.linspace(hz2mel(80), hz2mel(5000), 41))
+EDGES = mel2hz(np.linspace(hz2mel(80), hz2mel(5000), 42))
 FB = np.zeros((40, len(FR)))
 for i in range(40):
     a, b, c = EDGES[i], EDGES[i+1], EDGES[i+2]
